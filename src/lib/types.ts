@@ -10,23 +10,29 @@ export type Proof = {
 
 export type CredentialSubject = {
     id: string | URL;
-    licenseValue?: string;
-    keyAuthorization? : string;
+    licenseValue?: string | null;
+    alternativeLicenseValue?: string;
+    keyAuthorization?: string;
     extendsCredential?: string;
-    CredentialPresentation?: CredentialPresentation
+    sameAs?: string;
+    CredentialPresentation?: CredentialPresentation;
+    organization?: Record<string, unknown>; // GS1 organization data (gs1:partyGLN, gs1:organizationName, etc)
+    product?: Record<string, unknown>; // GS1 product data (gs1:brand, gs1:productDescription, etc)
+    [key: string]: unknown; // Allow additional credential subject fields
 }
 
 // @context: is a complex object that can be an array that contains strings or dynamic objects
+// type: can be a single string or an array of strings per W3C VC spec
 export interface sharedVerifiable  {
     '@context'?: object | string[];
-    type?: string[];
+    type?: string | string[];
     proof?: Proof | Proof[];
 }
 
 export interface verifiableJwt {
     '@context'?: object | string[];
     id: string;
-    type?: string[];
+    type?: string | string[];
 }
 
 
@@ -35,12 +41,16 @@ export interface credentialIssuer {
     type?: string;
 }
 
+export type Verifiable = sharedVerifiable | string;
+
 export interface extVerifiableCredential {
     issuer: string | credentialIssuer;
-    issuanceDate: string;
     id: string;
     name?: string;
-    credentialSubject: CredentialSubject; 
+    credentialSubject: CredentialSubject;
+    validFrom: string;  // W3C VC Data Model 2.0
+    validUntil?: string;
+    issuanceDate?: string;  // W3C VC Data Model 1.1 (optional for backward compatibility)
 }
 
 export interface CredentialPresentation  { 
@@ -117,7 +127,7 @@ export interface externalCredential {
 }
 
 export interface verifyExternalCredential {
-    (credential: VerifiableCredential): Promise<gs1RulesResult>;
+    (credential: VerifiableCredential | verifiableJwt | string): Promise<gs1RulesResult>;
 }
 
 export interface jsonSchemaLoader {
@@ -136,12 +146,12 @@ export type gs1ValidatorRequest = {
 }
 
 export type JsonSchemaMetaModelSubject = {
-    credentialSubject: object
+    credentialSubject: Record<string, unknown>
 }
 
 export type JsonSchemaMetaModel = {
     $id: string;
-    properties: JsonSchemaMetaModelSubject;
+    properties: JsonSchemaMetaModelSubject | Record<string, unknown> | undefined;
 }
 
 export type gs1CredentialTypes =

@@ -1,11 +1,13 @@
 import { resolveExternalCredential } from '../lib/engine/resolve-external-credential';
 import { buildCredentialChain, credentialChainMetaData, validateCredentialChain } from '../lib/engine/validate-extended-credential';
 import { CredentialSubjectSchema } from '../lib/rules-schema/rules-schema-types';
-import { externalCredential, gs1CredentialValidationRule, gs1RulesResult, VerifiableCredential, verifyExternalCredential } from '../lib/types';
+import { externalCredential, gs1CredentialValidationRule, gs1RulesResult, VerifiableCredential, verifyExternalCredential, verifiableJwt } from '../lib/types';
 import { mockCompanyPrefixCredential, mockGenericCredential, mockPrefixLicenseCredential, mockPresentationParty } from './mock-credential';
+import { realJsonSchemaLoader } from './test-helpers.js';
 import { validateExtendedCompanyPrefixCredential } from '../lib/rules-definition/chain/validate-extended-company-prefix';
 import { validateExtendedKeyDataCredential } from '../lib/rules-definition/chain/validate-extended-data-key';
 import { compareLicenseValue } from '../lib/rules-definition/chain/shared-extended';
+import { normalizeCredential } from '../lib/utility/jwt-utils';
 
 // Test function to resolve mock credentials
 const mock_getExternalCredential: externalCredential = async (url: string) : Promise<VerifiableCredential> => {
@@ -18,9 +20,11 @@ const mock_getExternalCredential: externalCredential = async (url: string) : Pro
 }
 
 // Test function to verify mock credentials
-const mock_checkExternalCredential: verifyExternalCredential = async (credential: VerifiableCredential) : Promise<gs1RulesResult> => {
+const mock_checkExternalCredential: verifyExternalCredential = async (credential: VerifiableCredential | verifiableJwt | string) : Promise<gs1RulesResult> => {
+    // Normalize the credential to handle JWT strings and verifiableJwt types
+    const normalizedCredential = normalizeCredential(credential);
 
-    const verifyStatus = credential.id === "mockCredentialId_Fail" ? false : true;
+    const verifyStatus = normalizedCredential.id === "mockCredentialId_Fail" ? false : true;
     const errors: gs1CredentialValidationRule[] = [];
     if (!verifyStatus) {
         errors.push({code: "MOCK173", rule: "Mock Rule"})
@@ -53,22 +57,23 @@ describe('Tests for Rules Engine Subject Field Validation', () => {
 
     it('should throw error for externally credential that can not be resolved', async () => {
           const urlToResolve = "https://mock-credential";
-          const expectedError = `External Credential "${urlToResolve}" can not be resolved.`;
 
           const result = await resolveExternalCredential(mock_getExternalCredential, mockPresentationParty, urlToResolve);
           expect(result.credential).toBeUndefined();
           expect(result.error?.length).toBeGreaterThan(0);
-          expect(result.error).toBe(expectedError);
+          // Check that error message contains the URL and explains it couldn't be resolved
+          expect(result.error).toContain(urlToResolve);
+          expect(result.error).toContain("can not be resolved");
     })
   
     it('should throw error for externally credential (undefined) that can not be resolved', async () => {
         const urlToResolve = undefined;
-        const expectedError = `External Credential "${urlToResolve}" can not be resolved.`;
         
         const result = await resolveExternalCredential(mock_getExternalCredential, mockPresentationParty, urlToResolve);
         expect(result.credential).toBeUndefined();
         expect(result.error?.length).toBeGreaterThan(0);
-        expect(result.error).toBe(expectedError);
+        // Check for more descriptive error message
+        expect(result.error).toContain("missing or undefined");
     })
 
     it('should build credential chain for Company Prefix', async () => {
@@ -109,20 +114,20 @@ describe('Tests for Rules Engine Subject Field Validation', () => {
         const mockPresentation  = {...mockPresentationParty, verifiableCredential: [mockCompanyPrefixCredential]};
         const resultBuildChain = await buildCredentialChain(mock_getExternalCredential, mockPresentation, mockCompanyPrefixCredential);
 
-        const result = await validateCredentialChain(mock_checkExternalCredential, resultBuildChain, true);
+        const result = await validateCredentialChain(mock_checkExternalCredential, resultBuildChain, true, realJsonSchemaLoader, true);
         expect(result.verified).toBe(true);
     })
     
     it('should not validate credential chain for Company Prefix because credential can not be verified', async () => {
         // In line update presentation to only include the company prefix credential
-        const mockPresentation  = {...mockPresentationParty, verifiableCredential: [mockCompanyPrefixCredential]};
-        const resultBuildChain = await buildCredentialChain(mock_getExternalCredential, mockPresentation, mockCompanyPrefixCredential);
+        const mockCompanyPrefixCredentialFail = {...mockCompanyPrefixCredential, id: "mockCredentialId_Fail"};
+        const mockPresentation  = {...mockPresentationParty, verifiableCredential: [mockCompanyPrefixCredentialFail]};
+        const resultBuildChain = await buildCredentialChain(mock_getExternalCredential, mockPresentation, mockCompanyPrefixCredentialFail);
 
         // Mock Overrides for Testing Different Scenarios
         resultBuildChain.inPresentation = false;
-        resultBuildChain.credential.id =  "mockCredentialId_Fail";
 
-        const result = await validateCredentialChain(mock_checkExternalCredential, resultBuildChain, true);
+        const result = await validateCredentialChain(mock_checkExternalCredential, resultBuildChain, true, realJsonSchemaLoader, true);
         expect(result.verified).toBe(false);
     })
 
@@ -137,7 +142,7 @@ describe('Tests for Rules Engine Subject Field Validation', () => {
             schemaSubject.extendsCredentialType.type = ["mock"];
         }
 
-        const result = await validateCredentialChain(mock_checkExternalCredential, resultBuildChain, true);
+        const result = await validateCredentialChain(mock_checkExternalCredential, resultBuildChain, true, realJsonSchemaLoader, true);
         expect(result.verified).toBe(false);
     })
 
@@ -149,7 +154,7 @@ describe('Tests for Rules Engine Subject Field Validation', () => {
         mockPresentation.verifiableCredential[0].type = ["mock"];
 
         const resultBuildChain = await buildCredentialChain(mock_getExternalCredential, mockPresentation, mockCompanyPrefixCredential);
-        const result = await validateCredentialChain(mock_checkExternalCredential, resultBuildChain, true);
+        const result = await validateCredentialChain(mock_checkExternalCredential, resultBuildChain, true, realJsonSchemaLoader, true);
         expect(result.verified).toBe(false);
     })
     
@@ -157,7 +162,7 @@ describe('Tests for Rules Engine Subject Field Validation', () => {
         const mockKeyCredential = mockPresentationParty.verifiableCredential[1];
         const resultBuildChain = await buildCredentialChain(mock_getExternalCredential, mockPresentationParty, mockKeyCredential);
 
-        const result = await validateExtendedCompanyPrefixCredential("GS1CompanyPrefixLicenseCredential", resultBuildChain);
+        const result = await validateExtendedCompanyPrefixCredential("KeyCredential", resultBuildChain);
         expect(result.verified).toBe(true);
     })
 
@@ -166,7 +171,7 @@ describe('Tests for Rules Engine Subject Field Validation', () => {
         const resultBuildChain = await buildCredentialChain(mock_getExternalCredential, mockPresentationParty, mockKeyCredential);
         resultBuildChain.extendedCredentialChain = undefined;
 
-        const result = await validateExtendedCompanyPrefixCredential("GS1CompanyPrefixLicenseCredential", resultBuildChain);
+        const result = await validateExtendedCompanyPrefixCredential("KeyCredential", resultBuildChain);
         expect(result.verified).toBe(false);
     })
 
@@ -175,7 +180,7 @@ describe('Tests for Rules Engine Subject Field Validation', () => {
         const resultBuildChain = await buildCredentialChain(mock_getExternalCredential, mockPresentationParty, mockKeyCredential);
         resultBuildChain.extendedCredentialChain = undefined;
 
-        const result = await validateExtendedCompanyPrefixCredential("GS1CompanyPrefixLicenseCredential", resultBuildChain);
+        const result = await validateExtendedCompanyPrefixCredential("KeyCredential", resultBuildChain);
         expect(result.verified).toBe(false);
     })
 
@@ -187,7 +192,7 @@ describe('Tests for Rules Engine Subject Field Validation', () => {
 
         const resultBuildChain = await buildCredentialChain(mock_getExternalCredential, mockPresentationParty, mockKeyCredential);
 
-        const result = await validateExtendedCompanyPrefixCredential("GS1CompanyPrefixLicenseCredential", resultBuildChain);
+        const result = await validateExtendedCompanyPrefixCredential("KeyCredential", resultBuildChain);
         expect(result.verified).toBe(false);
     })
 

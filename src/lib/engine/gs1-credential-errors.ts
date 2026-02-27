@@ -24,6 +24,12 @@ export const dataMissingToValidateCredentialChain =  { code: "GS1-300", rule: 'O
 export const dataMismatchBetweenPartyDataKeyCredential =  { code: "GS1-310", rule: 'The partyGLN does not match the GLN in the Key Credential.'};
 export const dataMismatchBetweenDataKeyCredential =  { code: "GS1-320", rule: 'The data credential GS1 Digital Link does not match the Id in the Key Credential.'};
 export const unsupportedCredentialChain =  { code: "GS1-330", rule: 'The credential chain is not supported.'};
+export const validationChainFailure = { code: "GS1-400", rule: 'Extended Credential must verify as well.' }
+
+// Date Validation Error Codes (GS1 Digital Licenses Spec Section 4.2 L-4)
+export const invalidValidFromFuture = { code: "GS1-600", rule: 'The validFrom date must not be in the future.'};
+export const invalidValidUntilPast = { code: "GS1-601", rule: 'The validUntil date must not be in the past.'};
+export const invalidDateFormat = { code: "GS1-602", rule: 'The date format is invalid.'};
 
 // Verifier Error Codes
 export const verificationErrorCode = "VC-100";
@@ -33,4 +39,7 @@ export const requiredFieldMissing = { code: "GS1-500", rule: `Required field --r
 
 // Generic Error Codes 
 export const errorResolveCredentialCode = "GS1-010";
+export const errorInvalidCredentialStructure = { code: "GS1-011", rule: 'Invalid credential structure: credential or credentialSubject is missing or malformed.'};
+export const errorInvalidCredentialType = { code: "GS1-012", rule: 'Invalid credential type: type field is missing or malformed.'};
+export const errorMissingDocumentResolver = { code: "GS1-013", rule: 'Document resolver callbacks are required but were not provided.'};
 

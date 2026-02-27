@@ -20,9 +20,9 @@ export const gs1CredentialChainRules = {
     },
     KeyCredential: {
         title: "KeyCredential",
-        extendsCredentialType: { type: ["GS1CompanyPrefixLicenseCredential", "GS1IdentificationKeyLicenseCredential"], rule: "GS1CompanyPrefixLicenseCredential"},
+        extendsCredentialType: { type: ["GS1CompanyPrefixLicenseCredential", "GS1IdentificationKeyLicenseCredential", "KeyCredential"], rule: "GS1CompanyPrefixLicenseCredential"},
         childCredential: {
-            "type": ["OrganizationDataCredential", "ProductDataCredential"]
+            "type": ["KeyCredential", "OrganizationDataCredential", "ProductDataCredential", "EpcisCredential"]
         }
     },
     OrganizationDataCredential: {
@@ -32,6 +32,11 @@ export const gs1CredentialChainRules = {
     },
     ProductDataCredential: {
         title: "ProductDataCredential",
+        extendsCredentialType: { type: ["KeyCredential"], rule: "KeyDataCredential"},
+        childCredential: undefined
+    },
+    EpcisCredential: {
+        title: "EpcisCredential",
         extendsCredentialType: { type: ["KeyCredential"], rule: "KeyDataCredential"},
         childCredential: undefined
     }
