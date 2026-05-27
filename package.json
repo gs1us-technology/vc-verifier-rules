@@ -39,10 +39,10 @@
     "ajv-formats": "^3.0.1",
     "copyfiles": "^2.4.1",
     "jest": "^30.4.2",
-    "ts-node": "^10.9.1",
+    "ts-node": "^10.9.2",
     "tsup": "8.5.1",
     "typescript": "^5.0.2",
-    "typescript-eslint": "^7.16.0"
+    "typescript-eslint": "^8.0.0"
   },
   "devDependencies": {
     "@jest/globals": "^30.0.0",
@@ -55,5 +55,11 @@
     "globals": "^15.8.0",
     "nodemon": "^2.0.22",
     "ts-jest": "^29.2.2"
+  },
+  "overrides": {
+    "diff": "^5.2.0",
+    "braces": "3.0.3",
+    "micromatch": "4.0.8",
+    "minimatch": "10.0.1"
   }
 }
